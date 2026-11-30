@@ -103,14 +103,106 @@ export interface ModelTokenMetric {
   reasoningDistribution: Record<ReasoningLevel, number>;
 }
 
+export type ToolCategory =
+  | 'file_io'
+  | 'execution'
+  | 'search'
+  | 'web'
+  | 'data'
+  | 'vcs'
+  | 'other';
+
+export const TOOL_CATEGORIES: ToolCategory[] = [
+  'file_io',
+  'execution',
+  'search',
+  'web',
+  'data',
+  'vcs',
+  'other',
+];
+
+export function classifyToolCategory(toolName: string): ToolCategory {
+  const n = (toolName || '').toLowerCase();
+  if (/^(read_file|write_file|edit_file|patch_file|list_dir|view_file|replace_file)/.test(n) || n.includes('file')) {
+    return 'file_io';
+  }
+  if (/^(bash_exec|test_runner|python_repl|bash|terminal|lint|build|run_command|code_interpreter)/.test(n) || n.includes('test') || n.includes('exec')) {
+    return 'execution';
+  }
+  if (/^(grep_search|vector_query|ripgrep|glob|codebase_search|search_code)/.test(n) || n.includes('grep') || n.includes('vector')) {
+    return 'search';
+  }
+  if (/^(web_search|browser_fetch|fetch_url|http_request|browser)/.test(n) || n.includes('web') || n.includes('fetch')) {
+    return 'web';
+  }
+  if (/^(sql_query|schema_lint|db_migrate|explain_query)/.test(n) || n.includes('sql') || n.includes('schema')) {
+    return 'data';
+  }
+  if (/^(git_diff|git_log|git_status|git_commit)/.test(n) || n.startsWith('git_')) {
+    return 'vcs';
+  }
+  return 'other';
+}
+
 export interface ToolRankMetric {
   toolName: string;
+  category: ToolCategory;
+  calls: number;
+  failedCalls: number;
+  sharePct: number;
+  totalTokens: number;
+  avgTokensPerCall: number;
+  estimatedWastedTokens: number;
+  successRatePct: number;
+  byReasoning: Record<ReasoningLevel, number>;
+  byFamily: Record<ModelFamily, number>;
+  topTasks: Array<{ task: TopicCategory; calls: number }>;
+}
+
+export interface ToolCategoryMetric {
+  category: ToolCategory;
+  uniqueTools: number;
   calls: number;
   sharePct: number;
   totalTokens: number;
   avgTokensPerCall: number;
+  failedCalls: number;
   successRatePct: number;
-  byReasoning: Record<ReasoningLevel, number>;
+  estimatedWastedTokens: number;
+  byFamily: Record<'opus' | 'sonnet' | 'haiku' | 'gemini', number>;
+}
+
+export interface ToolAdoptionComparison {
+  toolAssistedChats: number;
+  directChats: number;
+  toolAdoptionPct: number;
+  avgTokensToolAssisted: number;
+  avgTokensDirect: number;
+  avgTurnsToolAssisted: number;
+  avgTurnsDirect: number;
+  avgUniqueToolsPerToolChat: number;
+  totalFailedCalls: number;
+  estimatedRetryWasteTokens: number;
+}
+
+export interface SubagentRoleMetric {
+  agentRole: string;
+  conversations: number;
+  invocations: number;
+  totalTokens: number;
+  avgTokensPerRun: number;
+  sharePct: number;
+  avgToolCallsInSession: number;
+}
+
+export interface ToolTaskAffinityRow {
+  task: TopicCategory;
+  totalCalls: number;
+  toolChats: number;
+  avgCallsPerToolChat: number;
+  topTool: string;
+  categoryMix: Record<ToolCategory, number>;
 }
 
 export interface ReasoningLevelMetric {
@@ -156,8 +248,13 @@ export interface TokenAndToolAnalysis {
   byTask: TaskTokenMetric[];
   byModel: ModelTokenMetric[];
   byModelFamily: ModelFamilyReasoningRow[];
+  allToolsRanked: ToolRankMetric[];
   topToolsOverall: ToolRankMetric[];
   topToolsByFamily: Record<'opus' | 'sonnet' | 'haiku' | 'gemini', ToolRankMetric[]>;
+  toolCategories: ToolCategoryMetric[];
+  toolAdoption: ToolAdoptionComparison;
+  toolTaskAffinity: ToolTaskAffinityRow[];
+  subagentRoles: SubagentRoleMetric[];
   byReasoningLevel: ReasoningLevelMetric[];
 }
 
@@ -165,8 +262,32 @@ function emptyReasoningCounts(): Record<ReasoningLevel, number> {
   return { none: 0, low: 0, medium: 0, high: 0, xhigh: 0 };
 }
 
-function aggregateTopTools(
-  items: Array<{ call: ToolCallRecord; level: ReasoningLevel }>
+function emptyFamilyCounts(): Record<ModelFamily, number> {
+  return { opus: 0, sonnet: 0, haiku: 0, gemini: 0, other: 0 };
+}
+
+function emptyCategoryCounts(): Record<ToolCategory, number> {
+  return {
+    file_io: 0,
+    execution: 0,
+    search: 0,
+    web: 0,
+    data: 0,
+    vcs: 0,
+    other: 0,
+  };
+}
+
+interface ToolEventContext {
+  call: ToolCallRecord;
+  level: ReasoningLevel;
+  family: ModelFamily;
+  task: TopicCategory;
+}
+
+function aggregateTools(
+  items: ToolEventContext[],
+  limit?: number
 ): ToolRankMetric[] {
   const map = new Map<
     string,
@@ -175,11 +296,13 @@ function aggregateTopTools(
       tokens: number;
       successes: number;
       byReasoning: Record<ReasoningLevel, number>;
+      byFamily: Record<ModelFamily, number>;
+      byTask: Map<TopicCategory, number>;
     }
   >();
 
   let totalCalls = 0;
-  for (const { call, level } of items) {
+  for (const { call, level, family, task } of items) {
     totalCalls += call.calls;
     const effectiveLevel = call.reasoning_level ?? level;
     const entry = map.get(call.tool_name) ?? {
@@ -187,26 +310,45 @@ function aggregateTopTools(
       tokens: 0,
       successes: 0,
       byReasoning: emptyReasoningCounts(),
+      byFamily: emptyFamilyCounts(),
+      byTask: new Map<TopicCategory, number>(),
     };
     entry.calls += call.calls;
     entry.tokens += call.tokens_used;
     entry.successes += call.success_count;
     entry.byReasoning[effectiveLevel] += call.calls;
+    entry.byFamily[family] += call.calls;
+    entry.byTask.set(task, (entry.byTask.get(task) ?? 0) + call.calls);
     map.set(call.tool_name, entry);
   }
 
-  return Array.from(map.entries())
-    .map(([toolName, s]) => ({
-      toolName,
-      calls: s.calls,
-      sharePct: totalCalls > 0 ? Number(((s.calls / totalCalls) * 100).toFixed(1)) : 0,
-      totalTokens: s.tokens,
-      avgTokensPerCall: s.calls > 0 ? Math.round(s.tokens / s.calls) : 0,
-      successRatePct: s.calls > 0 ? Number(((s.successes / s.calls) * 100).toFixed(1)) : 100,
-      byReasoning: s.byReasoning,
-    }))
-    .sort((a, b) => b.calls - a.calls || b.totalTokens - a.totalTokens)
-    .slice(0, 10);
+  const sorted = Array.from(map.entries())
+    .map(([toolName, s]) => {
+      const failedCalls = Math.max(0, s.calls - s.successes);
+      const avgTokensPerCall = s.calls > 0 ? Math.round(s.tokens / s.calls) : 0;
+      const topTasks = Array.from(s.byTask.entries())
+        .map(([task, calls]) => ({ task, calls }))
+        .sort((a, b) => b.calls - a.calls)
+        .slice(0, 4);
+
+      return {
+        toolName,
+        category: classifyToolCategory(toolName),
+        calls: s.calls,
+        failedCalls,
+        sharePct: totalCalls > 0 ? Number(((s.calls / totalCalls) * 100).toFixed(1)) : 0,
+        totalTokens: s.tokens,
+        avgTokensPerCall,
+        estimatedWastedTokens: failedCalls * avgTokensPerCall,
+        successRatePct: s.calls > 0 ? Number(((s.successes / s.calls) * 100).toFixed(1)) : 100,
+        byReasoning: s.byReasoning,
+        byFamily: s.byFamily,
+        topTasks,
+      };
+    })
+    .sort((a, b) => b.calls - a.calls || b.totalTokens - a.totalTokens);
+
+  return limit ? sorted.slice(0, limit) : sorted;
 }
 
 export function analyzeTokenAndToolUsage(
@@ -244,16 +386,33 @@ export function analyzeTokenAndToolUsage(
     });
   }
 
-  const allToolEvents: Array<{ call: ToolCallRecord; level: ReasoningLevel }> = [];
-  const familyToolEvents: Record<
-    'opus' | 'sonnet' | 'haiku' | 'gemini',
-    Array<{ call: ToolCallRecord; level: ReasoningLevel }>
-  > = {
+  const allToolEvents: ToolEventContext[] = [];
+  const familyToolEvents: Record<'opus' | 'sonnet' | 'haiku' | 'gemini', ToolEventContext[]> = {
     opus: [],
     sonnet: [],
     haiku: [],
     gemini: [],
   };
+
+  const taskToolMeta = new Map<
+    TopicCategory,
+    {
+      totalCalls: number;
+      toolChats: number;
+      toolCounts: Map<string, number>;
+      categoryMix: Record<ToolCategory, number>;
+    }
+  >();
+
+  const subagentRoleMap = new Map<
+    string,
+    {
+      conversations: Set<string>;
+      invocations: number;
+      tokens: number;
+      toolCallsInSessions: number;
+    }
+  >();
 
   let sumInput = 0;
   let sumOutput = 0;
@@ -263,6 +422,14 @@ export function analyzeTokenAndToolUsage(
   let sumToolCalls = 0;
   let sumToolTokens = 0;
   let sumToolSuccess = 0;
+
+  let toolAssistedChats = 0;
+  let directChats = 0;
+  let tokensToolAssisted = 0;
+  let tokensDirect = 0;
+  let turnsToolAssisted = 0;
+  let turnsDirect = 0;
+  let uniqueToolSumInToolChats = 0;
 
   const reasoningToolTokens = new Map<ReasoningLevel, number>();
   const familyToolTokens = new Map<ModelFamily, number>();
@@ -291,11 +458,62 @@ export function analyzeTokenAndToolUsage(
     sumToolTokens += convToolTok;
     sumToolSuccess += convToolSucc;
 
+    if (convCallCount > 0) {
+      toolAssistedChats += 1;
+      tokensToolAssisted += totalConvTokens;
+      turnsToolAssisted += conv.turn_count;
+      uniqueToolSumInToolChats += new Set(convToolCalls.map((t) => t.tool_name)).size;
+    } else {
+      directChats += 1;
+      tokensDirect += totalConvTokens;
+      turnsDirect += conv.turn_count;
+    }
+
+    // Task tool affinity accumulation
+    const ttEntry = taskToolMeta.get(conv.primary_topic) ?? {
+      totalCalls: 0,
+      toolChats: 0,
+      toolCounts: new Map<string, number>(),
+      categoryMix: emptyCategoryCounts(),
+    };
+    if (convCallCount > 0) {
+      ttEntry.toolChats += 1;
+    }
+
     for (const tc of convToolCalls) {
-      allToolEvents.push({ call: tc, level });
+      const ctx: ToolEventContext = {
+        call: tc,
+        level,
+        family,
+        task: conv.primary_topic,
+      };
+      allToolEvents.push(ctx);
       if (family === 'opus' || family === 'sonnet' || family === 'haiku' || family === 'gemini') {
-        familyToolEvents[family].push({ call: tc, level });
+        familyToolEvents[family].push(ctx);
       }
+
+      const cat = classifyToolCategory(tc.tool_name);
+      ttEntry.totalCalls += tc.calls;
+      ttEntry.categoryMix[cat] += tc.calls;
+      ttEntry.toolCounts.set(tc.tool_name, (ttEntry.toolCounts.get(tc.tool_name) ?? 0) + tc.calls);
+    }
+    taskToolMeta.set(conv.primary_topic, ttEntry);
+
+    // Subagent role aggregation
+    for (const run of conv.subagent_runs ?? []) {
+      const sEntry = subagentRoleMap.get(run.agent_role) ?? {
+        conversations: new Set<string>(),
+        invocations: 0,
+        tokens: 0,
+        toolCallsInSessions: 0,
+      };
+      if (!sEntry.conversations.has(conv.conversation_id)) {
+        sEntry.conversations.add(conv.conversation_id);
+        sEntry.toolCallsInSessions += convCallCount;
+      }
+      sEntry.invocations += run.invocations;
+      sEntry.tokens += run.tokens_used;
+      subagentRoleMap.set(run.agent_role, sEntry);
     }
 
     // By Task
@@ -364,7 +582,7 @@ export function analyzeTokenAndToolUsage(
     const rEntry = reasoningMap.get(level)!;
     rEntry.conversations += 1;
     rEntry.totalTokens += totalConvTokens;
-    rEntry.avgReasoningTokens += tok.reasoning_tokens; // temporarily accumulate
+    rEntry.avgReasoningTokens += tok.reasoning_tokens;
     rEntry.toolCalls += convCallCount;
     rEntry.subagentTokens += tok.subagent_tokens;
     reasoningToolTokens.set(level, (reasoningToolTokens.get(level) ?? 0) + convToolTok);
@@ -418,6 +636,123 @@ export function analyzeTokenAndToolUsage(
     };
   });
 
+  const allToolsRanked = aggregateTools(allToolEvents);
+
+  // Aggregate Tool Categories
+  const catMap = new Map<
+    ToolCategory,
+    {
+      tools: Set<string>;
+      calls: number;
+      tokens: number;
+      failedCalls: number;
+      wastedTokens: number;
+      byFamily: Record<'opus' | 'sonnet' | 'haiku' | 'gemini', number>;
+    }
+  >();
+
+  for (const cat of TOOL_CATEGORIES) {
+    catMap.set(cat, {
+      tools: new Set<string>(),
+      calls: 0,
+      tokens: 0,
+      failedCalls: 0,
+      wastedTokens: 0,
+      byFamily: { opus: 0, sonnet: 0, haiku: 0, gemini: 0 },
+    });
+  }
+
+  for (const tool of allToolsRanked) {
+    const c = catMap.get(tool.category)!;
+    c.tools.add(tool.toolName);
+    c.calls += tool.calls;
+    c.tokens += tool.totalTokens;
+    c.failedCalls += tool.failedCalls;
+    c.wastedTokens += tool.estimatedWastedTokens;
+    c.byFamily.opus += tool.byFamily.opus;
+    c.byFamily.sonnet += tool.byFamily.sonnet;
+    c.byFamily.haiku += tool.byFamily.haiku;
+    c.byFamily.gemini += tool.byFamily.gemini;
+  }
+
+  const toolCategories: ToolCategoryMetric[] = Array.from(catMap.entries())
+    .map(([category, c]) => ({
+      category,
+      uniqueTools: c.tools.size,
+      calls: c.calls,
+      sharePct: sumToolCalls > 0 ? Number(((c.calls / sumToolCalls) * 100).toFixed(1)) : 0,
+      totalTokens: c.tokens,
+      avgTokensPerCall: c.calls > 0 ? Math.round(c.tokens / c.calls) : 0,
+      failedCalls: c.failedCalls,
+      successRatePct:
+        c.calls > 0 ? Number((((c.calls - c.failedCalls) / c.calls) * 100).toFixed(1)) : 100,
+      estimatedWastedTokens: c.wastedTokens,
+      byFamily: c.byFamily,
+    }))
+    .filter((c) => c.calls > 0)
+    .sort((a, b) => b.calls - a.calls);
+
+  const totalFailedCalls = allToolsRanked.reduce((acc, t) => acc + t.failedCalls, 0);
+  const estimatedRetryWasteTokens = allToolsRanked.reduce(
+    (acc, t) => acc + t.estimatedWastedTokens,
+    0
+  );
+
+  const toolAdoption: ToolAdoptionComparison = {
+    toolAssistedChats,
+    directChats,
+    toolAdoptionPct:
+      conversations.length > 0
+        ? Number(((toolAssistedChats / conversations.length) * 100).toFixed(1))
+        : 0,
+    avgTokensToolAssisted:
+      toolAssistedChats > 0 ? Math.round(tokensToolAssisted / toolAssistedChats) : 0,
+    avgTokensDirect: directChats > 0 ? Math.round(tokensDirect / directChats) : 0,
+    avgTurnsToolAssisted:
+      toolAssistedChats > 0
+        ? Number((turnsToolAssisted / toolAssistedChats).toFixed(1))
+        : 0,
+    avgTurnsDirect:
+      directChats > 0 ? Number((turnsDirect / directChats).toFixed(1)) : 0,
+    avgUniqueToolsPerToolChat:
+      toolAssistedChats > 0
+        ? Number((uniqueToolSumInToolChats / toolAssistedChats).toFixed(1))
+        : 0,
+    totalFailedCalls,
+    estimatedRetryWasteTokens,
+  };
+
+  const toolTaskAffinity: ToolTaskAffinityRow[] = Array.from(taskToolMeta.entries())
+    .filter(([, meta]) => meta.totalCalls > 0)
+    .map(([task, meta]) => {
+      const sortedTools = Array.from(meta.toolCounts.entries()).sort((a, b) => b[1] - a[1]);
+      return {
+        task,
+        totalCalls: meta.totalCalls,
+        toolChats: meta.toolChats,
+        avgCallsPerToolChat:
+          meta.toolChats > 0 ? Number((meta.totalCalls / meta.toolChats).toFixed(1)) : 0,
+        topTool: sortedTools[0]?.[0] ?? '—',
+        categoryMix: meta.categoryMix,
+      };
+    })
+    .sort((a, b) => b.totalCalls - a.totalCalls);
+
+  const subagentRoles: SubagentRoleMetric[] = Array.from(subagentRoleMap.entries())
+    .map(([agentRole, s]) => ({
+      agentRole,
+      conversations: s.conversations.size,
+      invocations: s.invocations,
+      totalTokens: s.tokens,
+      avgTokensPerRun: s.invocations > 0 ? Math.round(s.tokens / s.invocations) : 0,
+      sharePct: sumSubagent > 0 ? Number(((s.tokens / sumSubagent) * 100).toFixed(1)) : 0,
+      avgToolCallsInSession:
+        s.conversations.size > 0
+          ? Number((s.toolCallsInSessions / s.conversations.size).toFixed(1))
+          : 0,
+    }))
+    .sort((a, b) => b.totalTokens - a.totalTokens);
+
   const totalAllTokens = sumInput + sumOutput + sumReasoning + sumSubagent;
 
   return {
@@ -445,13 +780,18 @@ export function analyzeTokenAndToolUsage(
     byTask,
     byModel,
     byModelFamily,
-    topToolsOverall: aggregateTopTools(allToolEvents),
+    allToolsRanked,
+    topToolsOverall: allToolsRanked.slice(0, 10),
     topToolsByFamily: {
-      opus: aggregateTopTools(familyToolEvents.opus),
-      sonnet: aggregateTopTools(familyToolEvents.sonnet),
-      haiku: aggregateTopTools(familyToolEvents.haiku),
-      gemini: aggregateTopTools(familyToolEvents.gemini),
+      opus: aggregateTools(familyToolEvents.opus, 10),
+      sonnet: aggregateTools(familyToolEvents.sonnet, 10),
+      haiku: aggregateTools(familyToolEvents.haiku, 10),
+      gemini: aggregateTools(familyToolEvents.gemini, 10),
     },
+    toolCategories,
+    toolAdoption,
+    toolTaskAffinity,
+    subagentRoles,
     byReasoningLevel,
   };
 }

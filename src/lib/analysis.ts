@@ -297,3 +297,158 @@ export function calculateSentimentAnalysis(
     },
   };
 }
+
+export interface ComplexityScatterPoint {
+  conversation_id: string;
+  title: string;
+  model: string;
+  platform: PlatformType;
+  promptComplexity: number;
+  punctuationDiversity: number;
+  codeBlocks: number;
+  lineBreaks: number;
+  totalResponseWords: number;
+  avgResponseWords: number;
+  totalAssistantChars: number;
+}
+
+export interface ModelComplexitySummary {
+  model: string;
+  conversations: number;
+  avgComplexity: number;
+  avgPunctuationDiversity: number;
+  avgCodeBlocks: number;
+  avgLineBreaks: number;
+  avgTotalResponseWords: number;
+  avgTurnResponseWords: number;
+  color: string;
+}
+
+const SCATTER_MODEL_PALETTE = [
+  '#1D4ED8',
+  '#0F766E',
+  '#334155',
+  '#D97706',
+  '#3B82F6',
+  '#14B8A6',
+  '#DC2626',
+  '#64748B',
+];
+
+function computePearsonR(xs: number[], ys: number[]): number {
+  const n = xs.length;
+  if (n < 2) return 0;
+  const meanX = xs.reduce((a, b) => a + b, 0) / n;
+  const meanY = ys.reduce((a, b) => a + b, 0) / n;
+  let num = 0;
+  let denX = 0;
+  let denY = 0;
+  for (let i = 0; i < n; i += 1) {
+    const dx = xs[i] - meanX;
+    const dy = ys[i] - meanY;
+    num += dx * dy;
+    denX += dx * dx;
+    denY += dy * dy;
+  }
+  const denom = Math.sqrt(denX * denY);
+  if (denom === 0) return 0;
+  return Number((num / denom).toFixed(3));
+}
+
+export function buildComplexityScatterAnalysis(
+  rows: {
+    conversation_id: string;
+    title: string;
+    model: string;
+    platform: PlatformType;
+    prompt_complexity: number;
+    user_punctuation_diversity: number;
+    user_code_block_count: number;
+    user_line_breaks: number;
+    total_assistant_words: number;
+    avg_assistant_response_words: number;
+    total_assistant_chars: number;
+  }[]
+): {
+  points: ComplexityScatterPoint[];
+  models: ModelComplexitySummary[];
+  correlationTotalWords: number;
+  correlationAvgTurnWords: number;
+  avgComplexityOverall: number;
+  avgResponseWordsOverall: number;
+} {
+  const points: ComplexityScatterPoint[] = rows.map((r) => ({
+    conversation_id: r.conversation_id,
+    title: r.title,
+    model: r.model || 'unknown',
+    platform: r.platform,
+    promptComplexity: r.prompt_complexity,
+    punctuationDiversity: r.user_punctuation_diversity,
+    codeBlocks: r.user_code_block_count,
+    lineBreaks: r.user_line_breaks,
+    totalResponseWords: r.total_assistant_words,
+    avgResponseWords: r.avg_assistant_response_words,
+    totalAssistantChars: r.total_assistant_chars,
+  }));
+
+  const byModel = new Map<
+    string,
+    {
+      count: number;
+      complexity: number;
+      punct: number;
+      code: number;
+      lines: number;
+      totalWords: number;
+      avgTurnWords: number;
+    }
+  >();
+
+  for (const p of points) {
+    const entry = byModel.get(p.model) ?? {
+      count: 0,
+      complexity: 0,
+      punct: 0,
+      code: 0,
+      lines: 0,
+      totalWords: 0,
+      avgTurnWords: 0,
+    };
+    entry.count += 1;
+    entry.complexity += p.promptComplexity;
+    entry.punct += p.punctuationDiversity;
+    entry.code += p.codeBlocks;
+    entry.lines += p.lineBreaks;
+    entry.totalWords += p.totalResponseWords;
+    entry.avgTurnWords += p.avgResponseWords;
+    byModel.set(p.model, entry);
+  }
+
+  const models: ModelComplexitySummary[] = Array.from(byModel.entries())
+    .sort((a, b) => b[1].count - a[1].count || b[1].complexity - a[1].complexity)
+    .map(([model, s], idx) => ({
+      model,
+      conversations: s.count,
+      avgComplexity: Number((s.complexity / s.count).toFixed(1)),
+      avgPunctuationDiversity: Number((s.punct / s.count).toFixed(1)),
+      avgCodeBlocks: Number((s.code / s.count).toFixed(2)),
+      avgLineBreaks: Number((s.lines / s.count).toFixed(1)),
+      avgTotalResponseWords: Math.round(s.totalWords / s.count),
+      avgTurnResponseWords: Math.round(s.avgTurnWords / s.count),
+      color: SCATTER_MODEL_PALETTE[idx % SCATTER_MODEL_PALETTE.length],
+    }));
+
+  const n = points.length || 1;
+  const xs = points.map((p) => p.promptComplexity);
+  const ysTotal = points.map((p) => p.totalResponseWords);
+  const ysTurn = points.map((p) => p.avgResponseWords);
+
+  return {
+    points,
+    models,
+    correlationTotalWords: computePearsonR(xs, ysTotal),
+    correlationAvgTurnWords: computePearsonR(xs, ysTurn),
+    avgComplexityOverall: Number((xs.reduce((a, b) => a + b, 0) / n).toFixed(1)),
+    avgResponseWordsOverall: Math.round(ysTotal.reduce((a, b) => a + b, 0) / n),
+  };
+}

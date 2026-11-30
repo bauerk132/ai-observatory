@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent, type DragEvent } from 'react';
-import { Upload, ShieldCheck, FlaskConical, Trash2, CheckCircle2 } from 'lucide-react';
+import { Upload, ShieldCheck, FlaskConical, Trash2, CheckCircle2, Loader2 } from 'lucide-react';
 import type {
   CanonicalConversation,
   IngestionBatchLog,
@@ -34,6 +34,7 @@ export default function IngestView({
   const [enableRegexSecrets, setEnableRegexSecrets] = useState(true);
   const [enablePiiAndNer, setEnablePiiAndNer] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
+  const [isIngesting, setIsIngesting] = useState(false);
   const [lastMergeReport, setLastMergeReport] = useState<MergeReport | null>(null);
   const [ingestError, setIngestError] = useState<string | null>(null);
 
@@ -48,6 +49,7 @@ export default function IngestView({
 
   async function processRawFile(rawText: string, filename: string) {
     setIngestError(null);
+    setIsIngesting(true);
     try {
       const result = await ingestRawExport(rawText, filename, {
         enableRegexSecrets,
@@ -84,12 +86,15 @@ export default function IngestView({
       setIngestError(
         err instanceof Error ? err.message : 'Failed to parse export file.'
       );
+    } finally {
+      setIsIngesting(false);
     }
   }
 
   async function handleFileInput(e: ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
     if (!files || files.length === 0) return;
+    setIsIngesting(true);
     let working = conversations;
 
     for (const file of Array.from(files)) {
@@ -119,6 +124,7 @@ export default function IngestView({
       setLastMergeReport(report);
       onCommitMerge(merged, logEntry, report);
     }
+    setIsIngesting(false);
     e.target.value = '';
   }
 
@@ -132,27 +138,27 @@ export default function IngestView({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-5">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
+          <h1 className="text-[24px] leading-tight font-semibold text-slate-950 tracking-[-0.02em]">
             Multi-Platform Ingestion & Privacy Scrubber
           </h1>
-          <p className="text-sm text-slate-600 mt-0.5">
+          <p className="text-[14px] text-slate-600 mt-1">
             Parse ChatGPT, Claude, Gemini Takeout, and Markdown dumps into deduplicated Canonical JSON v1.0
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={onRestoreSeedArchive}
-            className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
+            className="px-3.5 py-2 text-xs font-medium text-slate-800 bg-gradient-to-b from-white to-slate-50 border border-slate-300/80 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-400 transition-all duration-150 whitespace-nowrap"
           >
             Load 6-Month Sample
           </button>
           <button
             onClick={onResetArchive}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 bg-white border border-slate-200 rounded-md hover:bg-red-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-red-700 bg-gradient-to-b from-white to-slate-50 border border-slate-300/80 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:bg-red-50 hover:border-red-300 transition-all duration-150 whitespace-nowrap"
           >
             <Trash2 className="w-3.5 h-3.5" />
             Clear Archive
@@ -161,8 +167,8 @@ export default function IngestView({
       </div>
 
       {/* Dropzone + Scrubber Settings */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-lg p-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-7">
+        <div className="lg:col-span-2 enterprise-card p-7">
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -170,21 +176,25 @@ export default function IngestView({
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+            className={`border-2 border-dashed rounded-xl p-9 text-center transition-all duration-150 ${
               isDragging
-                ? 'border-blue-600 bg-blue-50/50'
-                : 'border-slate-300 bg-slate-50/60'
+                ? 'border-blue-600 bg-blue-50/60 scale-[1.005]'
+                : 'border-slate-300 bg-gradient-to-b from-slate-50/90 to-slate-100/50'
             }`}
           >
-            <Upload className="w-7 h-7 text-slate-500 mx-auto mb-3" />
-            <p className="text-sm font-medium text-slate-900">
+            {isIngesting ? (
+              <Loader2 className="w-7 h-7 text-blue-700 mx-auto mb-3 animate-spin" />
+            ) : (
+              <Upload className="w-7 h-7 text-slate-600 mx-auto mb-3" />
+            )}
+            <p className="text-sm font-semibold text-slate-950">
               Drop ChatGPT `conversations.json`, Claude export, Gemini Takeout HTML/JSON, or Markdown
             </p>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-slate-600 mt-1.5">
               Processed locally in-browser · Deterministic SHA-256 deduplication prevents duplicates
             </p>
-            <label className="mt-4 inline-block px-4 py-2 text-xs font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 cursor-pointer transition-colors">
-              Select Export File(s)
+            <label className="mt-5 inline-block px-4 py-2 text-xs font-medium text-white bg-gradient-to-b from-blue-600 to-blue-700 rounded-lg hover:from-blue-700 hover:to-blue-800 cursor-pointer shadow-xs transition-all duration-150">
+              {isIngesting ? 'Ingesting Export...' : 'Select Export File(s)'}
               <input
                 type="file"
                 multiple
@@ -196,18 +206,18 @@ export default function IngestView({
           </div>
 
           {/* Sample Export Quick-Loaders */}
-          <div className="mt-5">
-            <div className="text-xs font-medium text-slate-700 mb-2">
+          <div className="mt-6">
+            <div className="text-xs font-semibold text-slate-800 mb-2.5">
               Test Ingestion & Deduplication with Synthetic Platform Exports
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {Object.entries(SAMPLE_EXPORTS).map(([key, sample]) => (
                 <button
                   key={key}
                   onClick={() => processRawFile(sample.content, sample.filename)}
-                  className="text-left p-3 border border-slate-200 rounded-md hover:bg-slate-50 transition-colors"
+                  className="text-left p-3.5 enterprise-subpanel hover:border-slate-400 transition-all duration-150"
                 >
-                  <div className="text-xs font-semibold text-slate-900 uppercase tracking-wide">
+                  <div className="text-xs font-semibold text-slate-950 capitalize">
                     {key}
                   </div>
                   <div className="text-xs text-slate-600 mt-0.5 line-clamp-1">
@@ -219,18 +229,21 @@ export default function IngestView({
           </div>
 
           {ingestError && (
-            <div className="mt-4 p-3 border border-red-200 bg-red-50 text-red-800 text-xs rounded-md">
+            <div className="mt-4 p-3.5 border border-red-200 bg-red-50 text-red-900 text-xs rounded-lg animate-data-refresh">
               {ingestError}
             </div>
           )}
 
           {lastMergeReport && (
-            <div className="mt-4 p-4 border border-slate-200 bg-slate-50 rounded-md flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-900">
+            <div
+              key={`${logs[0]?.batch_id ?? 'merge'}`}
+              className="mt-5 p-4 enterprise-subpanel flex flex-wrap items-center justify-between gap-4 animate-data-refresh"
+            >
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-950">
                 <CheckCircle2 className="w-4 h-4 text-teal-700" />
                 <span>Atomic Merge Complete</span>
               </div>
-              <div className="flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums text-slate-700">
+              <div className="flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums text-slate-800">
                 <span>Added: {lastMergeReport.added}</span>
                 <span>Updated: {lastMergeReport.updated}</span>
                 <span>Skipped (Dup): {lastMergeReport.skipped}</span>
@@ -242,10 +255,10 @@ export default function IngestView({
         </div>
 
         {/* Privacy Hygiene Rules */}
-        <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
+        <div className="enterprise-card p-7 space-y-5">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-blue-700" />
-            <h2 className="text-sm font-semibold text-slate-900">
+            <h2 className="text-[15px] font-semibold text-slate-950">
               Pre-Storage Privacy Hygiene
             </h2>
           </div>
@@ -290,15 +303,15 @@ export default function IngestView({
       </div>
 
       {/* Live Redaction Sandbox */}
-      <section className="bg-white border border-slate-200 rounded-lg p-6">
-        <div className="flex items-center justify-between gap-4 mb-4">
+      <section className="enterprise-card p-7">
+        <div className="flex items-center justify-between gap-4 pb-5 border-b border-slate-200/70 mb-5">
           <div className="flex items-center gap-2">
             <FlaskConical className="w-4 h-4 text-slate-700" />
-            <h2 className="text-sm font-semibold text-slate-900">
+            <h2 className="text-[15px] font-semibold text-slate-950">
               Live Regex + NER Scrubber Sandbox
             </h2>
           </div>
-          <div className="text-xs font-mono tabular-nums text-slate-600">
+          <div className="text-xs font-mono tabular-nums text-slate-700">
             {sandboxResult.totalRedactions} redactions ·{' '}
             {sandboxResult.rulesTriggered.length > 0
               ? sandboxResult.rulesTriggered.join(', ')
@@ -306,23 +319,23 @@ export default function IngestView({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 mb-2">
               Raw Unscrubbed Input
             </label>
             <textarea
               rows={4}
               value={sandboxInput}
               onChange={(e) => setSandboxInput(e.target.value)}
-              className="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-md text-slate-900 focus:outline-none focus:border-blue-700"
+              className="w-full p-3.5 text-xs font-mono bg-slate-50 border border-slate-300/80 rounded-lg text-slate-950 focus:outline-none focus:border-blue-700"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 mb-2">
               Scrubbed Output (Stored & Sent to LLM)
             </label>
-            <div className="w-full min-h-[106px] p-3 text-xs font-mono bg-white border border-slate-200 rounded-md text-slate-900 whitespace-pre-wrap">
+            <div className="w-full min-h-[112px] p-3.5 text-xs font-mono bg-white border border-slate-300/80 rounded-lg text-slate-950 whitespace-pre-wrap">
               {sandboxResult.text}
             </div>
           </div>
@@ -330,24 +343,24 @@ export default function IngestView({
       </section>
 
       {/* Ingestion Audit Log */}
-      <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-900">Ingestion Audit Log</h2>
-          <span className="text-xs text-slate-500 font-mono tabular-nums">
+      <section className="enterprise-card overflow-hidden">
+        <div className="px-7 py-5 border-b border-slate-200/80 flex items-center justify-between">
+          <h2 className="text-[15px] font-semibold text-slate-950">Ingestion Audit Log</h2>
+          <span className="text-xs text-slate-600 font-mono tabular-nums">
             {logs.length} batches
           </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+            <thead className="enterprise-th">
               <tr>
-                <th className="py-2.5 px-4 font-medium">Timestamp (UTC)</th>
-                <th className="py-2.5 px-4 font-medium">Source File</th>
-                <th className="py-2.5 px-4 font-medium">Platform</th>
-                <th className="py-2.5 px-4 font-medium text-right">Added</th>
-                <th className="py-2.5 px-4 font-medium text-right">Updated</th>
-                <th className="py-2.5 px-4 font-medium text-right">Skipped</th>
-                <th className="py-2.5 px-4 font-medium text-right">Redacted</th>
+                <th className="py-2.5 px-4 font-semibold">Timestamp (UTC)</th>
+                <th className="py-2.5 px-4 font-semibold">Source File</th>
+                <th className="py-2.5 px-4 font-semibold">Platform</th>
+                <th className="py-2.5 px-4 font-semibold text-right">Added</th>
+                <th className="py-2.5 px-4 font-semibold text-right">Updated</th>
+                <th className="py-2.5 px-4 font-semibold text-right">Skipped</th>
+                <th className="py-2.5 px-4 font-semibold text-right">Redacted</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

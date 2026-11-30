@@ -190,19 +190,19 @@ export default function ArchiveSearchView({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-5">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
+          <h1 className="text-[24px] leading-tight font-semibold text-slate-950 tracking-[-0.02em]">
             Canonical Archive & Semantic Turn Search
           </h1>
-          <p className="text-sm text-slate-600 mt-0.5">
+          <p className="text-[14px] text-slate-600 mt-1">
             {conversations.length} conversations · {totalTurnCount} turns ·{' '}
-            <span className="font-mono tabular-nums">{vectors.length}</span> turns vector-indexed
+            <span className="font-mono tabular-nums font-medium text-slate-800">{vectors.length}</span> turns vector-indexed
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => {
               const payload = buildCanonicalArchivePayload(conversations);
@@ -212,9 +212,9 @@ export default function ArchiveSearchView({
                 'application/json'
               );
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-800 bg-gradient-to-b from-white to-slate-50 border border-slate-300/80 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-400 transition-all duration-150 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 text-slate-600" />
             Canonical JSON
           </button>
           <button
@@ -222,9 +222,9 @@ export default function ArchiveSearchView({
               const csv = serializeToCsv(interactions, INTERACTIONS_CSV_HEADERS);
               downloadTextFile('interactions_metrics.csv', csv, 'text/csv;charset=utf-8');
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-800 bg-gradient-to-b from-white to-slate-50 border border-slate-300/80 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-400 transition-all duration-150 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 text-slate-600" />
             interactions_metrics.csv
           </button>
           <button
@@ -232,34 +232,34 @@ export default function ArchiveSearchView({
               const csv = serializeToCsv(turns, TURNS_CSV_HEADERS);
               downloadTextFile('turns_metrics.csv', csv, 'text/csv;charset=utf-8');
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-800 bg-gradient-to-b from-white to-slate-50 border border-slate-300/80 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-400 transition-all duration-150 whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 text-slate-600" />
             turns_metrics.csv
           </button>
         </div>
       </div>
 
       {/* Search & Mode Bar */}
-      <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+      <div className="enterprise-card p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-200/80 border border-slate-300/70 rounded-lg">
             <button
               onClick={() => setSearchMode('filter')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-all duration-150 whitespace-nowrap ${
                 searchMode === 'filter'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-slate-950 shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
+                  : 'text-slate-700 hover:text-slate-950'
               }`}
             >
               Archive Filter
             </button>
             <button
               onClick={() => setSearchMode('semantic')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-all duration-150 whitespace-nowrap ${
                 searchMode === 'semantic'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-slate-950 shadow-[0_1px_2px_rgba(15,23,42,0.08)]'
+                  : 'text-slate-700 hover:text-slate-950'
               }`}
             >
               Semantic Turn Search
@@ -269,7 +269,7 @@ export default function ArchiveSearchView({
           <button
             onClick={handleIndexVectors}
             disabled={isIndexing || pendingEmbedCount === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-gradient-to-b from-blue-600 to-blue-700 rounded-lg hover:from-blue-700 hover:to-blue-800 disabled:opacity-50 transition-all duration-150 whitespace-nowrap"
           >
             {isIndexing ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -361,9 +361,22 @@ export default function ArchiveSearchView({
 
       {/* Results View */}
       {searchMode === 'semantic' ? (
-        <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100">
-          {semanticHits.length === 0 ? (
-            <div className="p-10 text-center text-sm text-slate-500">
+        <div
+          key="mode-semantic"
+          className="enterprise-card divide-y divide-slate-100 animate-tab-enter"
+        >
+          {isSearching ? (
+            <div className="p-6 space-y-4">
+              {[0, 1, 2].map((idx) => (
+                <div key={idx} className="p-4 border border-slate-200/70 rounded-lg space-y-2.5 skeleton-pulse">
+                  <div className="h-4 w-56 bg-slate-200 rounded" />
+                  <div className="h-3 w-80 bg-slate-100 rounded" />
+                  <div className="h-3 w-full bg-slate-100 rounded" />
+                </div>
+              ))}
+            </div>
+          ) : semanticHits.length === 0 ? (
+            <div className="p-12 text-center text-sm text-slate-600">
               Enter a semantic query above and click <strong>Run Vector Search</strong> to
               retrieve matching turns by meaning.
             </div>
@@ -372,13 +385,13 @@ export default function ArchiveSearchView({
               <button
                 key={hit.doc_id}
                 onClick={() => setSelectedConvId(hit.conversation_id)}
-                className="w-full text-left p-5 hover:bg-slate-50 transition-colors flex items-start justify-between gap-4"
+                className="w-full text-left p-6 hover:bg-slate-50/80 transition-colors flex items-start justify-between gap-4"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold text-slate-900 truncate">
+                  <div className="text-sm font-semibold text-slate-950 truncate">
                     {hit.title}
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 mt-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mt-1">
                     <span className="capitalize">{hit.platform}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums">Turn #{hit.turn_index}</span>
@@ -395,24 +408,27 @@ export default function ArchiveSearchView({
                   <div className="text-xs font-mono tabular-nums font-semibold text-blue-700">
                     {hit.score.toFixed(3)}
                   </div>
-                  <div className="text-[11px] text-slate-400">similarity</div>
+                  <div className="text-[11px] text-slate-500">similarity</div>
                 </div>
               </button>
             ))
           )}
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+        <div
+          key="mode-filter"
+          className="enterprise-card overflow-hidden animate-tab-enter"
+        >
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="enterprise-th">
                 <tr>
-                  <th className="py-2.5 px-4 font-medium">Conversation Title</th>
-                  <th className="py-2.5 px-4 font-medium">Platform / Model</th>
-                  <th className="py-2.5 px-4 font-medium">Topic</th>
-                  <th className="py-2.5 px-4 font-medium">Date (UTC)</th>
-                  <th className="py-2.5 px-4 font-medium text-right">Turns</th>
-                  <th className="py-2.5 px-4 font-medium text-right">User Chars</th>
+                  <th className="py-3 px-5 font-semibold">Conversation Title</th>
+                  <th className="py-3 px-4 font-semibold">Platform / Model</th>
+                  <th className="py-3 px-4 font-semibold">Topic</th>
+                  <th className="py-3 px-4 font-semibold">Date (UTC)</th>
+                  <th className="py-3 px-4 font-semibold text-right">Turns</th>
+                  <th className="py-3 px-5 font-semibold text-right">User Chars</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -420,26 +436,26 @@ export default function ArchiveSearchView({
                   <tr
                     key={conv.dedup_key}
                     onClick={() => setSelectedConvId(conv.conversation_id)}
-                    className="hover:bg-slate-50 cursor-pointer transition-colors"
+                    className="hover:bg-slate-50/90 cursor-pointer transition-colors"
                   >
-                    <td className="py-3 px-4 font-medium text-slate-900 max-w-md truncate">
+                    <td className="py-3.5 px-5 font-medium text-slate-950 max-w-md truncate">
                       {conv.title}
                     </td>
-                    <td className="py-3 px-4 text-slate-600">
+                    <td className="py-3.5 px-4 text-slate-700">
                       <span className="capitalize">{conv.platform}</span>
                       <span className="text-slate-400 mx-1">·</span>
                       <span className="font-mono text-[11px]">{conv.model}</span>
                     </td>
-                    <td className="py-3 px-4 text-slate-600 capitalize">
+                    <td className="py-3.5 px-4 text-slate-700 capitalize">
                       {conv.primary_topic.replace('_', ' ')}
                     </td>
-                    <td className="py-3 px-4 font-mono tabular-nums text-slate-600">
+                    <td className="py-3.5 px-4 font-mono tabular-nums text-slate-700">
                       {conv.created_at.slice(0, 10)}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-800">
                       {conv.turn_count}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                    <td className="py-3.5 px-5 text-right font-mono tabular-nums text-slate-800">
                       {conv.total_user_chars}
                     </td>
                   </tr>
@@ -448,7 +464,7 @@ export default function ArchiveSearchView({
             </table>
           </div>
           {filteredConversations.length === 0 && (
-            <div className="p-8 text-center text-sm text-slate-500">
+            <div className="p-10 text-center text-sm text-slate-600">
               No archived conversations match your active filters.
             </div>
           )}
@@ -457,8 +473,8 @@ export default function ArchiveSearchView({
 
       {/* Slide-over Thread Inspector */}
       {selectedConversation && (
-        <div className="fixed inset-0 z-50 bg-slate-900/30 flex justify-end">
-          <div className="w-full max-w-2xl bg-white h-full border-l border-slate-200 flex flex-col">
+        <div className="fixed inset-0 z-50 bg-slate-950/35 backdrop-blur-[1px] flex justify-end">
+          <div className="w-full max-w-2xl bg-white h-full border-l border-slate-200 flex flex-col animate-drawer-enter shadow-2xl">
             <div className="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <h3 className="text-base font-semibold text-slate-900 truncate">

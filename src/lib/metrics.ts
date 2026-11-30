@@ -31,6 +31,52 @@ export function countQuestions(text: string): number {
   return matches ? matches.length : 0;
 }
 
+const PUNCTUATION_RE = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/g;
+
+export function countPunctuationDiversity(text: string): number {
+  const matches = text.match(PUNCTUATION_RE);
+  if (!matches) return 0;
+  return new Set(matches).size;
+}
+
+export function countLineBreaks(text: string): number {
+  const matches = text.match(/\r?\n/g);
+  return matches ? matches.length : 0;
+}
+
+export interface PromptComplexityResult {
+  punctuationDiversity: number;
+  codeBlocks: number;
+  lineBreaks: number;
+  complexityScore: number; // 0.0 - 100.0 normalized composite index
+}
+
+export function calculatePromptComplexity(
+  text: string,
+  explicitCodeBlocks?: number
+): PromptComplexityResult {
+  const punctuationDiversity = countPunctuationDiversity(text);
+  const fenced = (text.match(/```/g) ?? []).length;
+  const codeBlocks = explicitCodeBlocks ?? Math.floor(fenced / 2);
+  const lineBreaks = countLineBreaks(text);
+
+  // Bounded weighted composite (max 100):
+  // - Punctuation diversity up to 35 pts (saturates around 18 unique symbols)
+  // - Use of code blocks up to 35 pts (presence bonus 18 + 8.5 per block capped at 17)
+  // - Line breaks up to 30 pts (logarithmic scaling saturating around 24 line breaks)
+  const punctPts = Math.min(35, (punctuationDiversity / 18) * 35);
+  const codePts = (codeBlocks > 0 ? 18 : 0) + Math.min(17, codeBlocks * 8.5);
+  const linePts = Math.min(30, (Math.log1p(lineBreaks) / Math.log1p(24)) * 30);
+  const complexityScore = Number((punctPts + codePts + linePts).toFixed(1));
+
+  return {
+    punctuationDiversity,
+    codeBlocks,
+    lineBreaks,
+    complexityScore,
+  };
+}
+
 export function extractMetrics(conversations: CanonicalConversation[]): {
   interactions: InteractionMetricsRow[];
   turns: TurnMetricsRow[];
@@ -52,14 +98,21 @@ export function extractMetrics(conversations: CanonicalConversation[]): {
     const asstMsgs = conv.messages.filter((m) => m.role === 'assistant');
 
     const totalUserWords = userMsgs.reduce((acc, m) => acc + m.word_count, 0);
+    const totalAssistantWords = asstMsgs.reduce((acc, m) => acc + m.word_count, 0);
     const avgUserWords = userMsgs.length > 0 ? totalUserWords / userMsgs.length : 0;
     const avgUserChars = userMsgs.length > 0 ? conv.total_user_chars / userMsgs.length : 0;
+    const avgAssistantResponseWords =
+      asstMsgs.length > 0 ? totalAssistantWords / asstMsgs.length : 0;
     const promptToResponseRatio =
       conv.total_assistant_chars > 0
         ? conv.total_user_chars / conv.total_assistant_chars
         : 0;
 
     const totalCodeBlocks = conv.messages.reduce((acc, m) => acc + m.code_block_count, 0);
+    const userCodeBlocks = userMsgs.reduce((acc, m) => acc + m.code_block_count, 0);
+    const combinedUserPrompt = userMsgs.map((m) => m.content).join('\n');
+    const complexity = calculatePromptComplexity(combinedUserPrompt, userCodeBlocks);
+
     const anyStructured = userMsgs.some((m) => hasStructuredFormatting(m.content)) ? 1 : 0;
     const totalQuestions = userMsgs.reduce((acc, m) => acc + countQuestions(m.content), 0);
     const questionDensity = userMsgs.length > 0 ? totalQuestions / userMsgs.length : 0;
@@ -93,8 +146,14 @@ export function extractMetrics(conversations: CanonicalConversation[]): {
       avg_user_prompt_chars: Number(avgUserChars.toFixed(2)),
       total_user_chars: conv.total_user_chars,
       total_assistant_chars: conv.total_assistant_chars,
+      total_assistant_words: totalAssistantWords,
+      avg_assistant_response_words: Number(avgAssistantResponseWords.toFixed(2)),
       prompt_to_response_ratio: Number(promptToResponseRatio.toFixed(4)),
       code_block_count: totalCodeBlocks,
+      user_code_block_count: complexity.codeBlocks,
+      user_punctuation_diversity: complexity.punctuationDiversity,
+      user_line_breaks: complexity.lineBreaks,
+      prompt_complexity: complexity.complexityScore,
       has_code_blocks: totalCodeBlocks > 0 ? 1 : 0,
       has_structured_formatting: anyStructured as 0 | 1,
       question_density: Number(questionDensity.toFixed(2)),
@@ -111,6 +170,8 @@ export function extractMetrics(conversations: CanonicalConversation[]): {
         msg.role === 'user' && userTurnIdx > 0 && CORRECTION_CUE_RE.test(msg.content) ? 1 : 0;
       if (msg.role === 'user') userTurnIdx += 1;
 
+      const turnComplexity = calculatePromptComplexity(msg.content, msg.code_block_count);
+
       turns.push({
         conversation_id: conv.conversation_id,
         platform: conv.platform,
@@ -124,6 +185,9 @@ export function extractMetrics(conversations: CanonicalConversation[]): {
         word_count: msg.word_count,
         char_count: msg.content.length,
         code_block_count: msg.code_block_count,
+        punctuation_diversity: turnComplexity.punctuationDiversity,
+        line_breaks: turnComplexity.lineBreaks,
+        prompt_complexity: msg.role === 'user' ? turnComplexity.complexityScore : 0,
         has_structured_formatting: hasStructuredFormatting(msg.content) ? 1 : 0,
         question_count: countQuestions(msg.content),
         is_correction_turn: isCorrection as 0 | 1,
@@ -171,8 +235,14 @@ export const INTERACTIONS_CSV_HEADERS: (keyof InteractionMetricsRow)[] = [
   'avg_user_prompt_chars',
   'total_user_chars',
   'total_assistant_chars',
+  'total_assistant_words',
+  'avg_assistant_response_words',
   'prompt_to_response_ratio',
   'code_block_count',
+  'user_code_block_count',
+  'user_punctuation_diversity',
+  'user_line_breaks',
+  'prompt_complexity',
   'has_code_blocks',
   'has_structured_formatting',
   'question_density',
@@ -193,6 +263,9 @@ export const TURNS_CSV_HEADERS: (keyof TurnMetricsRow)[] = [
   'word_count',
   'char_count',
   'code_block_count',
+  'punctuation_diversity',
+  'line_breaks',
+  'prompt_complexity',
   'has_structured_formatting',
   'question_count',
   'is_correction_turn',
@@ -205,6 +278,7 @@ export interface MonthlyBucketStats {
   byPlatform: Record<PlatformType, number>;
   byTopic: Record<TopicCategory, number>;
   avgPromptWords: number;
+  avgPromptComplexity: number;
   avgTurnDepth: number;
   structuredPct: number;
   correctionRatePct: number;
@@ -237,6 +311,7 @@ export function buildMonthlyStats(rows: InteractionMetricsRow[]): MonthlyBucketS
     };
 
     let sumWords = 0;
+    let sumComplexity = 0;
     let sumTurns = 0;
     let sumStructured = 0;
     let sumCorrection = 0;
@@ -245,6 +320,7 @@ export function buildMonthlyStats(rows: InteractionMetricsRow[]): MonthlyBucketS
       byPlatform[r.platform] += 1;
       byTopic[r.primary_topic] += 1;
       sumWords += r.avg_user_prompt_words;
+      sumComplexity += r.prompt_complexity;
       sumTurns += r.turn_count;
       sumStructured += r.has_structured_formatting;
       sumCorrection += r.followup_correction_rate;
@@ -258,6 +334,7 @@ export function buildMonthlyStats(rows: InteractionMetricsRow[]): MonthlyBucketS
       byPlatform,
       byTopic,
       avgPromptWords: Number((sumWords / n).toFixed(1)),
+      avgPromptComplexity: Number((sumComplexity / n).toFixed(1)),
       avgTurnDepth: Number((sumTurns / n).toFixed(1)),
       structuredPct: Number(((sumStructured / n) * 100).toFixed(1)),
       correctionRatePct: Number(((sumCorrection / n) * 100).toFixed(1)),

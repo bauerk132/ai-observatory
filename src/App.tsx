@@ -42,14 +42,55 @@ import TokenAnalyticsView from './components/TokenAnalyticsView';
 
 type ActiveTab = 'overview' | 'tokens' | 'ingest' | 'archive' | 'reports' | 'python';
 
-const NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: typeof BarChart3 }> = [
-  { id: 'overview', label: 'Overview', icon: BarChart3 },
-  { id: 'tokens', label: 'Tokens & Tools', icon: Cpu },
-  { id: 'ingest', label: 'Ingest & Scrub', icon: Upload },
-  { id: 'archive', label: 'Archive & Search', icon: Search },
-  { id: 'reports', label: 'Evolution Reports', icon: FileText },
-  { id: 'python', label: 'Python Pipeline', icon: Code2 },
+interface NavGroup {
+  label: string;
+  items: Array<{ id: ActiveTab; label: string; icon: typeof BarChart3 }>;
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Analytics',
+    items: [
+      { id: 'overview', label: 'Overview', icon: BarChart3 },
+      { id: 'tokens', label: 'Tokens & Tools', icon: Cpu },
+    ],
+  },
+  {
+    label: 'Data & Retrieval',
+    items: [
+      { id: 'ingest', label: 'Ingest & Scrub', icon: Upload },
+      { id: 'archive', label: 'Archive & Search', icon: Search },
+    ],
+  },
+  {
+    label: 'Intelligence',
+    items: [
+      { id: 'reports', label: 'Evolution Reports', icon: FileText },
+      { id: 'python', label: 'Python Pipeline', icon: Code2 },
+    ],
+  },
 ];
+
+const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
+
+function BrandMark() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className="w-5 h-5 shrink-0"
+    >
+      <rect x="2" y="2" width="20" height="20" rx="5" fill="#1D4ED8" />
+      <path
+        d="M7 15.5V10.5M12 15.5V7.5M17 15.5V12"
+        stroke="#FFFFFF"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -63,6 +104,7 @@ export default function App() {
   const [vectors, setVectors] = useState<TurnVectorRecord[]>([]);
   const [logs, setLogs] = useState<IngestionBatchLog[]>(SEED_LOGS);
   const [toast, setToast] = useState<string | null>(null);
+  const [dataRevision, setDataRevision] = useState<number>(0);
 
   useEffect(() => {
     let mounted = true;
@@ -78,6 +120,7 @@ export default function App() {
           setReports(saved.reports ?? []);
           setVectors(saved.vectors ?? []);
           setLogs(saved.logs ?? []);
+          setDataRevision((r) => r + 1);
         }
       }
       setHydrated(true);
@@ -118,6 +161,7 @@ export default function App() {
   ) {
     setConversations(merged);
     setLogs((prev) => [logEntry, ...prev]);
+    setDataRevision((r) => r + 1);
     showToast(
       `Ingested ${logEntry.filename}: ${report.added} added, ${report.updated} updated, ${report.skipped} skipped`
     );
@@ -128,6 +172,7 @@ export default function App() {
     setVectors([]);
     setReports([]);
     setLogs([]);
+    setDataRevision((r) => r + 1);
     await clearWorkspaceState();
     await saveWorkspaceState({
       conversations: [],
@@ -144,11 +189,13 @@ export default function App() {
     setReports(SEED_REPORTS);
     setLogs(SEED_LOGS);
     setVectors([]);
+    setDataRevision((r) => r + 1);
     showToast('Restored 6-month multi-platform sample archive.');
   }
 
   function handleSaveVectors(nextVectors: TurnVectorRecord[]) {
     setVectors(nextVectors);
+    setDataRevision((r) => r + 1);
     showToast(`Vector index updated (${nextVectors.length} turns indexed).`);
   }
 
@@ -157,45 +204,60 @@ export default function App() {
       const filtered = prev.filter((r) => r.report_id !== report.report_id);
       return [...filtered, report];
     });
+    setDataRevision((r) => r + 1);
     showToast(`Saved Evolution Report (${report.window.current_start.slice(0, 7)}).`);
   }
 
   const activeNavLabel =
-    NAV_ITEMS.find((item) => item.id === activeTab)?.label ?? 'Overview';
+    ALL_NAV_ITEMS.find((item) => item.id === activeTab)?.label ?? 'Overview';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-[248px] md:flex-col bg-white border-r border-slate-200 shrink-0">
-        <div className="h-14 px-5 border-b border-slate-200 flex items-center">
-          <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
+    <div className="min-h-screen bg-[#eef2f6] text-slate-950 flex">
+      {/* Desktop Executive Rail */}
+      <aside className="hidden md:flex md:w-[268px] md:flex-col enterprise-sidebar text-slate-200 border-r border-slate-800/90 shrink-0 sticky top-0 h-screen">
+        <div className="h-16 px-6 border-b border-slate-800/90 flex items-center gap-3">
+          <BrandMark />
+          <span className="text-[15px] font-semibold tracking-tight text-white whitespace-nowrap">
             Interaction Ledger
           </span>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-blue-50 text-blue-800'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+        <nav className="flex-1 px-3.5 py-6 space-y-6 overflow-y-auto">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label}>
+              <div className="px-3 mb-2 text-[11px] font-semibold text-slate-400 tracking-wide">
+                {group.label}
+              </div>
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveTab(item.id)}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 text-[13px] font-medium rounded-lg transition-all duration-150 whitespace-nowrap ${
+                        active
+                          ? 'bg-gradient-to-r from-slate-800 to-slate-800/80 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                          : 'text-slate-300 hover:bg-slate-800/50 hover:text-white'
+                      }`}
+                    >
+                      <Icon
+                        className={`w-4 h-4 shrink-0 transition-colors duration-150 ${
+                          active ? 'text-blue-400' : 'text-slate-400'
+                        }`}
+                      />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        <div className="p-4 border-t border-slate-200 text-xs text-slate-500 space-y-1">
-          <div className="font-mono tabular-nums text-slate-700">
+        <div className="px-5 py-4 border-t border-slate-800/90 text-xs text-slate-400 space-y-1">
+          <div className="font-mono tabular-nums text-slate-200 font-medium">
             {conversations.length} conversations · {turns.length} turns
           </div>
           <div>Canonical Schema v1.0 · Local IndexedDB</div>
@@ -204,42 +266,54 @@ export default function App() {
 
       {/* Mobile Drawer */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/30 md:hidden flex">
-          <div className="w-64 bg-white h-full border-r border-slate-200 flex flex-col">
-            <div className="h-14 px-4 border-b border-slate-200 flex items-center justify-between">
-              <span className="text-base font-bold text-slate-900">
-                Interaction Ledger
-              </span>
+        <div className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-[1px] md:hidden flex">
+          <div className="w-72 enterprise-sidebar text-slate-200 h-full border-r border-slate-800 flex flex-col animate-drawer-enter">
+            <div className="h-16 px-5 border-b border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <BrandMark />
+                <span className="text-[15px] font-semibold text-white">
+                  Interaction Ledger
+                </span>
+              </div>
               <button
                 onClick={() => setMobileNavOpen(false)}
                 aria-label="Close navigation"
-                className="p-1.5 text-slate-500 hover:text-slate-900"
+                className="p-1.5 text-slate-300 hover:text-white rounded-md"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <nav className="p-3 space-y-1">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      setActiveTab(item.id);
-                      setMobileNavOpen(false);
-                    }}
-                    className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md ${
-                      active
-                        ? 'bg-blue-50 text-blue-800'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
+            <nav className="p-4 space-y-5 overflow-y-auto">
+              {NAV_GROUPS.map((group) => (
+                <div key={group.label}>
+                  <div className="px-3 mb-1.5 text-[11px] font-semibold text-slate-400">
+                    {group.label}
+                  </div>
+                  <div className="space-y-1">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const active = activeTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => {
+                            setActiveTab(item.id);
+                            setMobileNavOpen(false);
+                          }}
+                          className={`w-full flex items-center gap-3 px-3 py-2.5 text-[13px] font-medium rounded-lg transition-colors ${
+                            active
+                              ? 'bg-slate-800 text-white'
+                              : 'text-slate-300 hover:bg-slate-800/50 hover:text-white'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span>{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </nav>
           </div>
         </div>
@@ -247,24 +321,24 @@ export default function App() {
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar Contract: Breadcrumb on left, max 2 single-line actions on right */}
-        <header className="h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-6 shrink-0">
+        {/* Sticky Top Bar Contract: Breadcrumb on left, max 2 crisp single-line actions on right */}
+        <header className="sticky top-0 z-20 h-16 bg-gradient-to-b from-white/98 to-slate-50/95 backdrop-blur-xs border-b border-slate-200/95 px-6 sm:px-8 lg:px-10 flex items-center justify-between gap-6 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open navigation"
-              className="md:hidden p-1.5 text-slate-600 hover:text-slate-900 rounded-md hover:bg-slate-100"
+              className="md:hidden p-1.5 text-slate-700 hover:text-slate-950 rounded-md hover:bg-slate-100"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="text-sm text-slate-500 truncate">
+            <div className="text-[13px] text-slate-600 truncate flex items-center">
               <span>Interaction Ledger</span>
-              <span className="mx-2 text-slate-300">/</span>
-              <span className="font-medium text-slate-900">{activeNavLabel}</span>
+              <span className="mx-2.5 text-slate-400">/</span>
+              <span className="font-semibold text-slate-950">{activeNavLabel}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             <button
               onClick={() => {
                 const csv = serializeToCsv(interactions, INTERACTIONS_CSV_HEADERS);
@@ -275,65 +349,71 @@ export default function App() {
                 );
                 showToast('Exported interactions_metrics.csv');
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-800 bg-gradient-to-b from-white to-slate-50 border border-slate-300/80 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-400 hover:bg-slate-50 transition-all duration-150 whitespace-nowrap shrink-0"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5 text-slate-600" />
               Export CSV
             </button>
             <button
               onClick={() => setActiveTab('ingest')}
-              className="px-3.5 py-1.5 text-xs font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0"
+              className="px-4 py-2 text-xs font-medium text-white bg-gradient-to-b from-slate-800 to-slate-950 rounded-lg shadow-[0_1px_3px_rgba(15,23,42,0.2)] hover:from-slate-700 hover:to-slate-900 transition-all duration-150 whitespace-nowrap shrink-0"
             >
               Import Export
             </button>
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1280px] w-full mx-auto">
-          {activeTab === 'overview' && (
-            <OverviewView
-              conversations={conversations}
-              interactions={interactions}
-              onNavigateIngest={() => setActiveTab('ingest')}
-            />
-          )}
-          {activeTab === 'tokens' && (
-            <TokenAnalyticsView conversations={conversations} />
-          )}
-          {activeTab === 'ingest' && (
-            <IngestView
-              conversations={conversations}
-              logs={logs}
-              onCommitMerge={handleCommitMerge}
-              onResetArchive={handleResetArchive}
-              onRestoreSeedArchive={handleRestoreSeedArchive}
-            />
-          )}
-          {activeTab === 'archive' && (
-            <ArchiveSearchView
-              conversations={conversations}
-              interactions={interactions}
-              turns={turns}
-              vectors={vectors}
-              onSaveVectors={handleSaveVectors}
-            />
-          )}
-          {activeTab === 'reports' && (
-            <ReportsView
-              conversations={conversations}
-              interactions={interactions}
-              reports={reports}
-              onAddReport={handleAddReport}
-            />
-          )}
-          {activeTab === 'python' && <PythonPipelineView />}
+        <main className="flex-1 p-6 sm:p-8 lg:p-10 max-w-[1400px] w-full mx-auto">
+          <div key={activeTab} className="animate-tab-enter">
+            {activeTab === 'overview' && (
+              <OverviewView
+                conversations={conversations}
+                interactions={interactions}
+                dataRevision={dataRevision}
+                onNavigateIngest={() => setActiveTab('ingest')}
+              />
+            )}
+            {activeTab === 'tokens' && (
+              <TokenAnalyticsView
+                conversations={conversations}
+                dataRevision={dataRevision}
+              />
+            )}
+            {activeTab === 'ingest' && (
+              <IngestView
+                conversations={conversations}
+                logs={logs}
+                onCommitMerge={handleCommitMerge}
+                onResetArchive={handleResetArchive}
+                onRestoreSeedArchive={handleRestoreSeedArchive}
+              />
+            )}
+            {activeTab === 'archive' && (
+              <ArchiveSearchView
+                conversations={conversations}
+                interactions={interactions}
+                turns={turns}
+                vectors={vectors}
+                onSaveVectors={handleSaveVectors}
+              />
+            )}
+            {activeTab === 'reports' && (
+              <ReportsView
+                conversations={conversations}
+                interactions={interactions}
+                reports={reports}
+                onAddReport={handleAddReport}
+              />
+            )}
+            {activeTab === 'python' && <PythonPipelineView />}
+          </div>
         </main>
       </div>
 
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-md shadow-lg border border-slate-800"
+          className="fixed bottom-6 right-6 z-50 bg-slate-950 text-white text-xs font-medium px-4 py-3 rounded-lg shadow-xl border border-slate-800 animate-toast-enter"
         >
           {toast}
         </div>

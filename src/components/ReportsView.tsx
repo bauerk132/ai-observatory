@@ -171,23 +171,23 @@ export default function ReportsView({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-5">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
+          <h1 className="text-[24px] leading-tight font-semibold text-slate-950 tracking-[-0.02em]">
             Longitudinal Evolution Reports
           </h1>
-          <p className="text-sm text-slate-600 mt-0.5">
+          <p className="text-[14px] text-slate-600 mt-1">
             Period-over-period behavioral synthesis powered by quantitative metrics and scrubbed samples
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={baselineMonth}
             onChange={(e) => setBaselineMonth(e.target.value)}
             aria-label="Baseline month"
-            className="px-3 py-2 text-xs font-mono border border-slate-200 rounded-md bg-white text-slate-700"
+            className="px-3 py-2 text-xs font-mono border border-slate-300/80 rounded-lg bg-white text-slate-800"
           >
             {availableMonths.map((m) => (
               <option key={m} value={m}>
@@ -199,7 +199,7 @@ export default function ReportsView({
             value={currentMonth}
             onChange={(e) => setCurrentMonth(e.target.value)}
             aria-label="Current target month"
-            className="px-3 py-2 text-xs font-mono border border-slate-200 rounded-md bg-white text-slate-700"
+            className="px-3 py-2 text-xs font-mono border border-slate-300/80 rounded-lg bg-white text-slate-800"
           >
             {availableMonths.map((m) => (
               <option key={m} value={m}>
@@ -210,7 +210,7 @@ export default function ReportsView({
           <button
             onClick={handleGenerateReport}
             disabled={isGenerating || availableMonths.length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 disabled:opacity-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-gradient-to-b from-blue-600 to-blue-700 rounded-lg hover:from-blue-700 hover:to-blue-800 disabled:opacity-50 transition-all duration-150 whitespace-nowrap"
           >
             {isGenerating ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -223,19 +223,19 @@ export default function ReportsView({
       </div>
 
       {error && (
-        <div className="p-4 text-xs bg-red-50 border border-red-200 text-red-800 rounded-md">
+        <div className="p-4 text-xs bg-red-50 border border-red-200 text-red-900 rounded-lg animate-data-refresh">
           {error}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7">
         {/* Timeline List */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-lg divide-y divide-slate-100 self-start">
-          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-900">
+        <div className="lg:col-span-4 enterprise-card divide-y divide-slate-100 self-start overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-950">
               Saved Report Snapshots
             </span>
-            <span className="text-xs font-mono tabular-nums text-slate-500">
+            <span className="text-xs font-mono tabular-nums text-slate-600">
               {reports.length}
             </span>
           </div>
@@ -272,42 +272,53 @@ export default function ReportsView({
         </div>
 
         {/* Report Viewer */}
-        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-lg p-6">
-          {!activeReport ? (
-            <div className="text-center py-12 text-sm text-slate-500">
+        <div className="lg:col-span-8 enterprise-card p-7">
+          {isGenerating ? (
+            <div className="space-y-5 skeleton-pulse">
+              <div className="h-5 w-64 bg-slate-200 rounded" />
+              <div className="grid grid-cols-4 gap-3.5">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="h-16 bg-slate-100 rounded-lg" />
+                ))}
+              </div>
+              <div className="h-24 bg-slate-100 rounded-lg" />
+              <div className="h-32 bg-slate-100 rounded-lg" />
+            </div>
+          ) : !activeReport ? (
+            <div className="text-center py-12 text-sm text-slate-600">
               Select or generate an Evolution Report to inspect longitudinal shifts.
             </div>
           ) : (
-            <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
+            <div key={`${activeReport.report_id}-${viewTab}`} className="space-y-6 animate-tab-enter">
+              <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-200/80">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">
+                  <h2 className="text-base font-semibold text-slate-950">
                     {activeReport.window.current_start.slice(0, 7)} vs{' '}
                     {activeReport.window.baseline_start.slice(0, 7)} Evolution Brief
                   </h2>
-                  <div className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
+                  <div className="text-xs text-slate-600 mt-1 font-mono tabular-nums">
                     Generated {activeReport.generated_at} · Model {activeReport.model_used}
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-md">
+                  <div className="flex items-center gap-1 p-1 bg-slate-200/80 border border-slate-300/70 rounded-lg">
                     <button
                       onClick={() => setViewTab('brief')}
-                      className={`px-2.5 py-1 text-xs font-medium rounded-sm ${
+                      className={`px-3 py-1 text-xs font-medium rounded-md transition-all duration-150 ${
                         viewTab === 'brief'
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600'
+                          ? 'bg-white text-slate-950 shadow-xs'
+                          : 'text-slate-700 hover:text-slate-950'
                       }`}
                     >
                       Brief
                     </button>
                     <button
                       onClick={() => setViewTab('json')}
-                      className={`px-2.5 py-1 text-xs font-medium rounded-sm ${
+                      className={`px-3 py-1 text-xs font-medium rounded-md transition-all duration-150 ${
                         viewTab === 'json'
-                          ? 'bg-white text-slate-900 shadow-xs'
-                          : 'text-slate-600'
+                          ? 'bg-white text-slate-950 shadow-xs'
+                          : 'text-slate-700 hover:text-slate-950'
                       }`}
                     >
                       Report JSON
@@ -321,7 +332,7 @@ export default function ReportsView({
                         'text/markdown'
                       )
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 border border-slate-200 rounded-md hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-800 border border-slate-300/80 rounded-md hover:bg-slate-50"
                   >
                     <Download className="w-3.5 h-3.5" />
                     .md
@@ -334,7 +345,7 @@ export default function ReportsView({
                         'application/json'
                       )
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 border border-slate-200 rounded-md hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-800 border border-slate-300/80 rounded-md hover:bg-slate-50"
                   >
                     <Download className="w-3.5 h-3.5" />
                     .json
@@ -343,41 +354,41 @@ export default function ReportsView({
               </div>
 
               {viewTab === 'json' ? (
-                <pre className="p-4 bg-slate-50 border border-slate-200 rounded-md text-xs font-mono text-slate-800 overflow-x-auto max-h-[540px]">
+                <pre className="p-4 bg-slate-950 text-slate-100 border border-slate-800 rounded-lg text-xs font-mono overflow-x-auto max-h-[540px]">
                   {JSON.stringify(activeReport, null, 2)}
                 </pre>
               ) : (
                 <div className="space-y-6">
                   {/* Period-over-Period Snapshot */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-                      <div className="text-[11px] text-slate-500">Conversations</div>
-                      <div className="text-base font-mono tabular-nums font-semibold text-slate-900 mt-1">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                    <div className="p-3.5 enterprise-subpanel">
+                      <div className="text-[11px] font-medium text-slate-600">Conversations</div>
+                      <div className="text-base font-mono tabular-nums font-semibold text-slate-950 mt-1">
                         {activeReport.quantitative_snapshot.conversation_count}
                       </div>
                     </div>
-                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-                      <div className="text-[11px] text-slate-500">Avg Prompt Words</div>
-                      <div className="text-base font-mono tabular-nums font-semibold text-slate-900 mt-1">
+                    <div className="p-3.5 enterprise-subpanel">
+                      <div className="text-[11px] font-medium text-slate-600">Avg Prompt Words</div>
+                      <div className="text-base font-mono tabular-nums font-semibold text-slate-950 mt-1">
                         {activeReport.quantitative_snapshot.avg_prompt_words}
                       </div>
                     </div>
-                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-                      <div className="text-[11px] text-slate-500">Structured %</div>
-                      <div className="text-base font-mono tabular-nums font-semibold text-slate-900 mt-1">
+                    <div className="p-3.5 enterprise-subpanel">
+                      <div className="text-[11px] font-medium text-slate-600">Structured %</div>
+                      <div className="text-base font-mono tabular-nums font-semibold text-slate-950 mt-1">
                         {activeReport.quantitative_snapshot.structured_prompt_pct}%
                       </div>
                     </div>
-                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-md">
-                      <div className="text-[11px] text-slate-500">Correction Rate</div>
-                      <div className="text-base font-mono tabular-nums font-semibold text-slate-900 mt-1">
+                    <div className="p-3.5 enterprise-subpanel">
+                      <div className="text-[11px] font-medium text-slate-600">Correction Rate</div>
+                      <div className="text-base font-mono tabular-nums font-semibold text-slate-950 mt-1">
                         {activeReport.quantitative_snapshot.correction_rate_pct}%
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wide">
+                    <h3 className="text-[13px] font-semibold text-slate-900">
                       Executive Summary & Period Diff
                     </h3>
                     <p className="text-sm text-slate-700 mt-2 leading-relaxed">
@@ -389,10 +400,10 @@ export default function ReportsView({
                   </div>
 
                   <div>
-                    <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wide mb-2">
+                    <h3 className="text-[13px] font-semibold text-slate-900 mb-2">
                       Topic & Domain Shifts
                     </h3>
-                    <div className="border border-slate-200 rounded-md divide-y divide-slate-100">
+                    <div className="enterprise-table-wrap divide-y divide-slate-100">
                       {activeReport.topic_domain_shifts.map((shift, idx) => (
                         <div key={idx} className="p-3 flex items-start justify-between gap-4">
                           <div>
@@ -413,7 +424,7 @@ export default function ReportsView({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="p-4 border border-slate-200 rounded-md">
+                    <div className="p-4 border border-slate-200/80 rounded-lg">
                       <div className="text-xs font-semibold text-slate-900">
                         Prompting Stage: {activeReport.prompting_maturity.current_stage}
                       </div>
@@ -423,7 +434,7 @@ export default function ReportsView({
                         ))}
                       </ul>
                     </div>
-                    <div className="p-4 border border-slate-200 rounded-md">
+                    <div className="p-4 border border-slate-200/80 rounded-lg">
                       <div className="text-xs font-semibold text-slate-900">
                         Growth Opportunities & Friction
                       </div>
@@ -441,7 +452,7 @@ export default function ReportsView({
                   </div>
 
                   <div>
-                    <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wide mb-2">
+                    <h3 className="text-[13px] font-semibold text-slate-900 mb-2">
                       Interaction Patterns & Recommendations
                     </h3>
                     <div className="text-xs text-slate-700 space-y-1.5 leading-relaxed">

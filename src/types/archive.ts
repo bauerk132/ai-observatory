@@ -110,8 +110,14 @@ export interface InteractionMetricsRow {
   avg_user_prompt_chars: number;
   total_user_chars: number;
   total_assistant_chars: number;
+  total_assistant_words: number;
+  avg_assistant_response_words: number;
   prompt_to_response_ratio: number;
   code_block_count: number;
+  user_code_block_count: number;
+  user_punctuation_diversity: number;
+  user_line_breaks: number;
+  prompt_complexity: number;
   has_code_blocks: 0 | 1;
   has_structured_formatting: 0 | 1;
   question_density: number;
@@ -132,6 +138,9 @@ export interface TurnMetricsRow {
   word_count: number;
   char_count: number;
   code_block_count: number;
+  punctuation_diversity: number;
+  line_breaks: number;
+  prompt_complexity: number;
   has_structured_formatting: 0 | 1;
   question_count: number;
   is_correction_turn: 0 | 1;

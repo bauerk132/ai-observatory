@@ -1,24 +1,185 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: #eef2f6;
+    color: #0b1220;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+    color: #0b1220;
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes tabViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dataRefreshPulse {
+  from {
+    opacity: 0.35;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes drawerEnter {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes toastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes skeletonOpacity {
+  0%, 100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@layer components {
+  .enterprise-sidebar {
+    background: linear-gradient(180deg, #090f1d 0%, #0f172a 100%);
+  }
+
+  .enterprise-card {
+    background: linear-gradient(180deg, #ffffff 0%, #f9fbfd 100%);
+    border: 1px solid rgba(203, 213, 225, 0.88);
+    border-radius: 0.875rem;
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 4px 12px -4px rgba(15, 23, 42, 0.03),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  }
+
+  .enterprise-kpi {
+    background: linear-gradient(160deg, #ffffff 0%, #f5f8fc 100%);
+    border: 1px solid rgba(203, 213, 225, 0.88);
+    border-radius: 0.875rem;
+    padding: 1.5rem;
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.04),
+      0 4px 12px -4px rgba(15, 23, 42, 0.03),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    transition:
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .enterprise-kpi:hover {
+    border-color: rgba(148, 163, 184, 0.95);
+    transform: translateY(-1px);
+    box-shadow:
+      0 6px 14px -4px rgba(15, 23, 42, 0.07),
+      0 2px 4px -1px rgba(15, 23, 42, 0.03),
+      inset 0 1px 0 rgba(255, 255, 255, 1);
+  }
+
+  .enterprise-subpanel {
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    border: 1px solid rgba(203, 213, 225, 0.85);
+    border-radius: 0.625rem;
+  }
+
+  .enterprise-table-wrap {
+    border: 1px solid rgba(203, 213, 225, 0.9);
+    border-radius: 0.625rem;
+    overflow: hidden;
+    background-color: #ffffff;
+  }
+
+  .enterprise-th {
+    background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+    border-bottom: 1px solid rgba(203, 213, 225, 0.95);
+    font-size: 11px;
+    font-weight: 600;
+    color: #334155;
+    letter-spacing: 0.01em;
+  }
+
+  .animate-tab-enter {
+    animation: tabViewEnter 190ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: opacity, transform;
+  }
+
+  .animate-data-refresh {
+    animation: dataRefreshPulse 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: opacity, transform;
+  }
+
+  .animate-drawer-enter {
+    animation: drawerEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: opacity, transform;
+  }
+
+  .animate-toast-enter {
+    animation: toastEnter 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    will-change: opacity, transform;
+  }
+
+  .skeleton-pulse {
+    animation: skeletonOpacity 1.4s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-tab-enter,
+  .animate-data-refresh,
+  .animate-drawer-enter,
+  .animate-toast-enter,
+  .skeleton-pulse {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .enterprise-kpi,
+  .enterprise-kpi:hover {
+    transform: none !important;
+    transition: none !important;
   }
 }
